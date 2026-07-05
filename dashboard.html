@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Deployment Intelligence — Ops Console</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0d13;
+  --panel:#12161f;
+  --panel-2:#171c27;
+  --line:#232a38;
+  --text:#e7ebf3;
+  --muted:#7c8699;
+  --muted-2:#54607a;
+  --signal:#4cc9f0;
+  --amber:#ffb454;
+  --green:#3ddc97;
+  --red:#ff5470;
+  --violet:#9b8cff;
+  --radius:10px;
+  --font-display:'Space Grotesk', sans-serif;
+  --font-body:'Inter', sans-serif;
+  --font-mono:'JetBrains Mono', monospace;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--font-body);height:100%;}
+body{-webkit-font-smoothing:antialiased;}
+::selection{background:rgba(76,201,240,0.25);}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:#252c3a;border-radius:8px;}
+::-webkit-scrollbar-track{background:transparent;}
+
+a{color:inherit;}
+button{font-family:inherit;cursor:pointer;}
+
+.app{display:flex;flex-direction:column;height:100vh;}
+
+/* ---------- Top bar ---------- */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 24px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg, #0d1119, #0a0d13);
+  flex-shrink:0;
+}
+.brand{display:flex;align-items:center;gap:10px;}
+.brand-mark{
+  width:30px;height:30px;border-radius:8px;
+  background:conic-gradient(from 220deg, var(--signal), var(--violet), var(--signal));
+  position:relative;flex-shrink:0;
+}
+.brand-mark::after{
+  content:'';position:absolute;inset:5px;border-radius:5px;background:var(--bg);
+}
+.brand-name{font-family:var(--font-display);font-weight:600;font-size:15px;letter-spacing:0.2px;}
+.brand-sub{font-size:11px;color:var(--muted);font-family:var(--font-mono);letter-spacing:0.3px;}
+
+.topbar-right{display:flex;align-items:center;gap:10px;}
+.repo-pill{
+  display:flex;align-items:center;gap:8px;
+  padding:7px 12px;border:1px solid var(--line);border-radius:999px;
+  font-size:12px;color:var(--muted);font-family:var(--font-mono);
+  background:var(--panel);
+}
+.dot-live{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(61,220,151,0.15);}
+
+.btn{
+  padding:9px 16px;border-radius:8px;border:1px solid var(--line);
+  background:var(--panel-2);color:var(--text);font-size:13px;font-weight:500;
+  display:flex;align-items:center;gap:8px;transition:all .15s ease;
+}
+.btn:hover{border-color:#33405a;background:#1a2130;}
+.btn-primary{
+  background:linear-gradient(135deg, var(--signal), #3aa8d8);
+  color:#031017;border:none;font-weight:600;
+}
+.btn-primary:hover{filter:brightness(1.08);}
+.btn-primary:disabled{opacity:0.5;cursor:default;filter:none;}
+
+/* ---------- Pipeline rail (signature element) ---------- */
+.rail-wrap{padding:20px 24px 14px;border-bottom:1px solid var(--line);flex-shrink:0;background:#0b0f17;}
+.rail-label{font-family:var(--font-mono);font-size:11px;color:var(--muted-2);letter-spacing:0.6px;text-transform:uppercase;margin-bottom:12px;}
+.rail{display:flex;align-items:center;position:relative;}
+.rail-track{position:absolute;left:18px;right:18px;top:17px;height:2px;background:var(--line);z-index:0;}
+.rail-progress{position:absolute;left:18px;top:17px;height:2px;background:linear-gradient(90deg, var(--signal), var(--violet));z-index:1;transition:width .5s cubic-bezier(.4,0,.2,1);width:0%;}
+.rail-node{
+  position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;
+}
+.node-dot{
+  width:36px;height:36px;border-radius:50%;background:var(--panel);border:2px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:15px;transition:all .3s ease;
+}
+.rail-node.active .node-dot{
+  border-color:var(--signal);box-shadow:0 0 0 5px rgba(76,201,240,0.14),0 0 16px rgba(76,201,240,0.4);
+  animation:pulse 1.6s ease-in-out infinite;
+}
+.rail-node.done .node-dot{border-color:var(--green);background:rgba(61,220,151,0.08);}
+.rail-node.error .node-dot{border-color:var(--red);background:rgba(255,84,112,0.08);}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 5px rgba(76,201,240,0.14),0 0 16px rgba(76,201,240,0.4);}50%{box-shadow:0 0 0 8px rgba(76,201,240,0.06),0 0 22px rgba(76,201,240,0.55);}}
+.node-label{font-size:11px;color:var(--muted);text-align:center;max-width:100px;line-height:1.35;}
+.rail-node.active .node-label,.rail-node.done .node-label{color:var(--text);}
+
+/* ---------- Body layout ---------- */
+.body{display:flex;flex:1;min-height:0;}
+.sidebar{
+  width:340px;flex-shrink:0;border-right:1px solid var(--line);
+  overflow-y:auto;background:#0b0f17;
+}
+.sidebar-head{padding:16px 18px 10px;font-family:var(--font-mono);font-size:11px;color:var(--muted-2);letter-spacing:0.6px;text-transform:uppercase;}
+.run-card{
+  margin:0 12px 10px;padding:14px;border-radius:var(--radius);border:1px solid var(--line);
+  background:var(--panel);cursor:pointer;transition:all .15s ease;
+}
+.run-card:hover{border-color:#33405a;}
+.run-card.selected{border-color:var(--signal);background:#101826;}
+.run-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
+.run-repo{font-size:12.5px;font-weight:600;font-family:var(--font-mono);}
+.run-time{font-size:10.5px;color:var(--muted-2);}
+.run-msg{font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.run-meta{display:flex;gap:6px;flex-wrap:wrap;}
+.badge{font-size:10px;padding:3px 8px;border-radius:999px;font-weight:600;letter-spacing:0.2px;}
+.badge-risk-low{background:rgba(61,220,151,0.12);color:var(--green);}
+.badge-risk-medium{background:rgba(255,180,84,0.14);color:var(--amber);}
+.badge-risk-high{background:rgba(255,84,112,0.14);color:var(--red);}
+.badge-risk-critical{background:rgba(255,84,112,0.22);color:#ff8095;}
+.badge-status{background:#1c2331;color:var(--muted);font-family:var(--font-mono);}
+.badge-pass{background:rgba(61,220,151,0.12);color:var(--green);}
+.badge-fail{background:rgba(255,84,112,0.14);color:var(--red);}
+
+/* ---------- Main panel ---------- */
+.main{flex:1;overflow-y:auto;padding:22px 28px 60px;min-width:0;}
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:var(--muted);gap:10px;}
+.empty-state svg{opacity:0.35;}
+
+.run-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px;flex-wrap:wrap;gap:12px;}
+.run-title{font-family:var(--font-display);font-size:20px;font-weight:600;}
+.run-sha{font-family:var(--font-mono);font-size:12px;color:var(--muted);}
+.run-sha b{color:var(--signal);font-weight:500;}
+
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px;}
+.stat-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;}
+.stat-label{font-size:10.5px;color:var(--muted-2);text-transform:uppercase;letter-spacing:0.5px;font-family:var(--font-mono);margin-bottom:6px;}
+.stat-value{font-family:var(--font-display);font-size:22px;font-weight:600;}
+.stat-value.green{color:var(--green);}
+.stat-value.red{color:var(--red);}
+.stat-value.amber{color:var(--amber);}
+
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px;}
+.tab{padding:9px 14px;font-size:13px;color:var(--muted);border-bottom:2px solid transparent;font-weight:500;}
+.tab.active{color:var(--text);border-color:var(--signal);}
+.tab:hover{color:var(--text);}
+
+.panel-section{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-bottom:16px;}
+.panel-title{font-size:13px;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+.panel-title .dot{width:6px;height:6px;border-radius:50%;background:var(--signal);}
+.small-muted{font-size:12px;color:var(--muted);line-height:1.6;}
+
+.area-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+.chip{font-size:11px;padding:4px 10px;border-radius:999px;background:#1a2130;border:1px solid var(--line);color:var(--muted);font-family:var(--font-mono);}
+
+.file-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #1a2130;font-family:var(--font-mono);font-size:12px;}
+.file-row:last-child{border-bottom:none;}
+.file-name{color:var(--text);}
+.file-stat{color:var(--muted-2);}
+.file-stat .add{color:var(--green);}
+.file-stat .del{color:var(--red);}
+
+.scenario-card{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px;background:#0d121b;}
+.scenario-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+.scenario-title{font-size:13px;font-weight:600;}
+.pri-high{color:var(--red);}
+.pri-medium{color:var(--amber);}
+.pri-low{color:var(--muted);}
+
+.code-block{
+  background:#0a0e15;border:1px solid var(--line);border-radius:8px;padding:14px;
+  font-family:var(--font-mono);font-size:11.5px;color:#b6c2d9;overflow-x:auto;line-height:1.6;white-space:pre;
+}
+.code-block .kw{color:var(--violet);}
+.code-block .str{color:var(--amber);}
+.code-block .fn{color:var(--signal);}
+.code-block .cm{color:var(--muted-2);}
+
+.test-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}
+.test-card{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:#0d121b;transition:border-color .15s;}
+.test-card:hover{border-color:#33405a;}
+.test-card.failed{border-color:rgba(255,84,112,0.35);}
+.media-frame{
+  height:150px;background:linear-gradient(135deg,#141a26,#0d121b);position:relative;
+  display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--line);
+}
+.media-frame.fail{background:linear-gradient(135deg,#241419,#150d10);}
+.media-glyph{font-size:26px;opacity:0.5;}
+.play-badge{position:absolute;bottom:8px;right:8px;font-size:9.5px;font-family:var(--font-mono);background:rgba(0,0,0,0.5);padding:3px 7px;border-radius:5px;color:#cfd6e4;}
+.test-card-body{padding:12px 14px;}
+.test-name{font-size:12.5px;font-weight:600;margin-bottom:6px;}
+.test-bottom{display:flex;justify-content:space-between;align-items:center;}
+.test-dur{font-size:10.5px;color:var(--muted-2);font-family:var(--font-mono);}
+
+.rca-card{border:1px solid rgba(255,84,112,0.3);border-radius:var(--radius);padding:16px 18px;margin-bottom:14px;background:linear-gradient(180deg,rgba(255,84,112,0.05),transparent);}
+.rca-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.rca-test{font-size:13.5px;font-weight:600;}
+.class-badge{font-size:10px;padding:3px 9px;border-radius:999px;font-family:var(--font-mono);font-weight:600;}
+.class-regression{background:rgba(255,84,112,0.16);color:var(--red);}
+.class-flaky{background:rgba(255,180,84,0.16);color:var(--amber);}
+.class-environment{background:rgba(155,140,255,0.16);color:var(--violet);}
+.class-test-bug{background:#1c2331;color:var(--muted);}
+.rca-row{display:flex;gap:10px;font-size:12.5px;margin-bottom:8px;line-height:1.55;}
+.rca-row .k{color:var(--muted-2);min-width:110px;flex-shrink:0;font-family:var(--font-mono);font-size:11px;padding-top:2px;}
+.confidence-bar{height:5px;background:#1a2130;border-radius:3px;margin-top:4px;overflow:hidden;width:120px;display:inline-block;vertical-align:middle;}
+.confidence-fill{height:100%;background:linear-gradient(90deg,var(--signal),var(--green));}
+
+.fade-in{animation:fadeIn .4s ease both;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+@media (max-width: 860px){
+  .sidebar{display:none;}
+  .stat-row{grid-template-columns:repeat(2,1fr);}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div>
+        <div class="brand-name">Deployment Intelligence</div>
+        <div class="brand-sub">ops console · synthetic testing</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="repo-pill"><span class="dot-live" id="liveDot"></span><span id="repoLabel">acme/checkout-service</span></div>
+      <button class="btn" id="clearBtn">Clear</button>
+      <button class="btn btn-primary" id="simulateBtn">▶ Simulate deployment</button>
+    </div>
+  </div>
+
+  <div class="rail-wrap">
+    <div class="rail-label">Pipeline · commit → deployment intelligence → test generation → execution → root cause</div>
+    <div class="rail" id="rail">
+      <div class="rail-track"></div>
+      <div class="rail-progress" id="railProgress"></div>
+      <div class="rail-node" data-stage="diffing"><div class="node-dot">①</div><div class="node-label">Commit diff</div></div>
+      <div class="rail-node" data-stage="analyzing"><div class="node-dot">②</div><div class="node-label">Risk analysis</div></div>
+      <div class="rail-node" data-stage="generating_tests"><div class="node-dot">③</div><div class="node-label">Test generation</div></div>
+      <div class="rail-node" data-stage="executing"><div class="node-dot">④</div><div class="node-label">Playwright execution</div></div>
+      <div class="rail-node" data-stage="root_cause"><div class="node-dot">⑤</div><div class="node-label">Root cause analysis</div></div>
+      <div class="rail-node" data-stage="complete"><div class="node-dot">✓</div><div class="node-label">Ready to review</div></div>
+    </div>
+  </div>
+
+  <div class="body">
+    <div class="sidebar">
+      <div class="sidebar-head">Recent runs</div>
+      <div id="runList"></div>
+    </div>
+    <div class="main" id="main">
+      <div class="empty-state">
+        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>
+        <div>No run selected yet.</div>
+        <div style="font-size:12px;">Click <b>Simulate deployment</b> to watch a push move through the pipeline.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   Deployment Intelligence — dashboard shell.
+   LIVE_MODE=false: everything below runs against generated mock data so the
+   demo works with zero backend. Flip LIVE_MODE=true and set API_BASE to
+   point this same UI at the real Express server + WebSocket in server.js.
+   ========================================================================= */
+const LIVE_MODE = false;
+const API_BASE = "http://localhost:8787";
+
+const STAGES = ["diffing","analyzing","generating_tests","executing","root_cause","complete"];
+const STAGE_PROGRESS = {diffing:8, analyzing:28, generating_tests:48, executing:68, root_cause:88, complete:100};
+
+let runs = [];
+let selectedRunId = null;
+
+const runListEl = document.getElementById("runList");
+const mainEl = document.getElementById("main");
+const railProgress = document.getElementById("railProgress");
+const railNodes = [...document.querySelectorAll(".rail-node")];
+const simulateBtn = document.getElementById("simulateBtn");
+
+document.getElementById("clearBtn").onclick = () => { runs = []; selectedRunId = null; renderRunList(); renderMain(null); setRail(null); };
+simulateBtn.onclick = () => simulateRun();
+
+// ---------- mock data generation ----------
+const MOCK_FILES = [
+  {filename:"src/checkout/PaymentForm.tsx", status:"modified", additions:42, deletions:11},
+  {filename:"src/checkout/useApplyPromo.ts", status:"modified", additions:18, deletions:4},
+  {filename:"src/api/checkoutClient.ts", status:"modified", additions:9, deletions:2},
+  {filename:"src/checkout/OrderSummary.tsx", status:"modified", additions:6, deletions:0},
+];
+const MOCK_COMMITS = [
+  "fix: recalc promo discount before tax is applied",
+  "refactor: extract checkout API client",
+  "chore: bump payment SDK to 4.2.1",
+];
+const SCENARIO_POOL = [
+  {id:"apply-valid-promo", title:"Apply a valid promo code at checkout", description:"Verify promo discount is subtracted before tax and totals update correctly.", priority:"high", relatedFiles:["PaymentForm.tsx","useApplyPromo.ts"], area:"checkout"},
+  {id:"invalid-promo-error", title:"Invalid promo code shows inline error", description:"Ensure an invalid code surfaces a clear error and does not change the total.", priority:"medium", relatedFiles:["useApplyPromo.ts"], area:"checkout"},
+  {id:"guest-checkout-flow", title:"Complete guest checkout end-to-end", description:"Add item, go to checkout as guest, submit payment, land on confirmation.", priority:"high", relatedFiles:["checkoutClient.ts"], area:"checkout"},
+  {id:"order-summary-tax", title:"Order summary reflects updated tax line", description:"Tax recalculates after discount is applied and displays the correct amount.", priority:"medium", relatedFiles:["OrderSummary.tsx"], area:"ui"},
+  {id:"expired-session-retry", title:"Expired session retries checkout API call", description:"Simulate a 401 mid-checkout and confirm the client refreshes and retries once.", priority:"low", relatedFiles:["checkoutClient.ts"], area:"api"},
+];
+
+function pick(n, arr){ return arr.slice(0, n); }
+function genRun(){
+  const scenarios = pick(3 + Math.floor(Math.random()*2), SCENARIO_POOL);
+  const shaBefore = randSha(), shaAfter = randSha();
+  return {
+    id: "run-" + Math.random().toString(36).slice(2,9),
+    repo: "acme/checkout-service",
+    before: shaBefore,
+    after: shaAfter,
+    pusher: "priya.nair",
+    commits: MOCK_COMMITS.map(m=>({message:m})),
+    startedAt: new Date().toISOString(),
+    status: "diffing",
+    diff: {
+      files: MOCK_FILES,
+      stats: { filesChanged: MOCK_FILES.length, additions: MOCK_FILES.reduce((s,f)=>s+f.additions,0), deletions: MOCK_FILES.reduce((s,f)=>s+f.deletions,0) },
+      commitMessages: MOCK_COMMITS,
+    },
+    intelligence: null,
+    generatedTests: null,
+    testResults: null,
+    rootCauses: null,
+    _scenarios: scenarios,
+  };
+}
+function randSha(){ return [...Array(7)].map(()=> "0123456789abcdef"[Math.floor(Math.random()*16)]).join(""); }
+
+function buildIntelligence(run){
+  const areas = [...new Set(run._scenarios.map(s=>s.area))];
+  const risk = 30 + Math.floor(Math.random()*45);
+  return {
+    riskScore: risk,
+    riskLevel: risk > 70 ? "high" : risk > 45 ? "medium" : "low",
+    summary: "This push modifies discount calculation order and refactors the checkout API client. Totals math and the guest checkout path are the highest-risk surfaces to re-verify before this reaches production.",
+    affectedAreas: areas,
+    testScenarios: run._scenarios,
+  };
+}
+
+function codeForScenario(s){
+  return `import { test, expect } from '@playwright/test';
+
+test('${s.title}', async ({ page }) => {
+  await page.goto('/checkout');
+  // ${s.description}
+  await page.getByRole('button', { name: /add to cart/i }).click();
+  await page.getByTestId('checkout-cta').click();
+  await expect(page.getByTestId('order-total')).toBeVisible();
+});
+`;
+}
+
+function runExecution(run){
+  return run._scenarios.map((s, i)=>{
+    const willFail = s.id === "apply-valid-promo" && Math.random() < 0.8; // deterministic-ish demo failure
+    return {
+      title: s.title,
+      scenarioId: s.id,
+      status: willFail ? "failed" : "passed",
+      durationMs: 900 + Math.floor(Math.random()*2600),
+      error: willFail ? "Expected order-total to equal \\"$42.50\\" but received \\"$46.11\\" — discount applied after tax calculation" : null,
+      stack: willFail ? "at OrderSummary.tsx:88\\n  expect(total).toBe(discountedTotal)\\n  at PaymentForm.tsx:114" : null,
+    };
+  });
+}
+
+function runRootCause(run){
+  return run.testResults.filter(t=>t.status==="failed").map(t=>({
+    testTitle: t.title,
+    rootCause: "The discount is now subtracted from the order total after tax is calculated, instead of before. This matches the commit 'fix: recalc promo discount before tax is applied' being only partially wired through OrderSummary.tsx.",
+    classification: "regression",
+    confidence: 82,
+    suggestedFix: "Move the promo subtraction above the tax calculation in OrderSummary.tsx (currently line ~88) so tax is computed on the discounted subtotal.",
+    relatedChange: "src/checkout/OrderSummary.tsx",
+  }));
+}
+
+// ---------- simulate a full run with staged delays ----------
+async function simulateRun(){
+  simulateBtn.disabled = true;
+  simulateBtn.textContent = "● Pipeline running…";
+  const run = genRun();
+  runs.unshift(run);
+  selectedRunId = run.id;
+  renderRunList();
+  renderMain(run);
+  setRail("diffing");
+
+  await wait(700);
+  run.status = "analyzing";
+  setRail("analyzing"); renderRunList(); renderMain(run);
+
+  await wait(1200);
+  run.intelligence = buildIntelligence(run);
+  run.status = "generating_tests";
+  setRail("generating_tests"); renderRunList(); renderMain(run);
+
+  await wait(1300);
+  run.generatedTests = run._scenarios.map(s=>({scenarioId:s.id, title:s.title, filename:s.id+".spec.ts", code:codeForScenario(s)}));
+  run.status = "executing";
+  setRail("executing"); renderRunList(); renderMain(run);
+
+  await wait(1600);
+  run.testResults = runExecution(run);
+  run.summary = {
+    passed: run.testResults.filter(t=>t.status==="passed").length,
+    failed: run.testResults.filter(t=>t.status==="failed").length,
+    skipped: 0,
+  };
+  run.status = "root_cause";
+  setRail("root_cause"); renderRunList(); renderMain(run);
+
+  await wait(1100);
+  run.rootCauses = runRootCause(run);
+  run.status = "complete";
+  run.completedAt = new Date().toISOString();
+  setRail("complete"); renderRunList(); renderMain(run);
+
+  simulateBtn.disabled = false;
+  simulateBtn.textContent = "▶ Simulate deployment";
+}
+function wait(ms){ return new Promise(r=>setTimeout(r, ms)); }
+
+// ---------- rail rendering ----------
+function setRail(stage){
+  if(!stage){ railProgress.style.width="0%"; railNodes.forEach(n=>n.classList.remove("active","done")); return; }
+  const idx = STAGES.indexOf(stage);
+  railProgress.style.width = STAGE_PROGRESS[stage] + "%";
+  railNodes.forEach((n,i)=>{
+    n.classList.remove("active","done");
+    const nodeIdx = STAGES.indexOf(n.dataset.stage);
+    if(nodeIdx < idx) n.classList.add("done");
+    else if(nodeIdx === idx) n.classList.add("active");
+  });
+}
+
+// ---------- run list ----------
+function renderRunList(){
+  runListEl.innerHTML = "";
+  if(runs.length===0){
+    runListEl.innerHTML = '<div style="padding:14px 18px;color:var(--muted-2);font-size:12px;">No runs yet.</div>';
+    return;
+  }
+  runs.forEach(run=>{
+    const el = document.createElement("div");
+    el.className = "run-card" + (run.id===selectedRunId ? " selected" : "");
+    const risk = run.intelligence?.riskLevel;
+    const summary = run.summary;
+    el.innerHTML = `
+      <div class="run-top">
+        <div class="run-repo">${run.repo.split("/")[1]}</div>
+        <div class="run-time">${timeAgo(run.startedAt)}</div>
+      </div>
+      <div class="run-msg">${run.commits[0].message}</div>
+      <div class="run-meta">
+        ${risk ? `<span class="badge badge-risk-${risk}">${risk} risk</span>` : `<span class="badge badge-status">${labelFor(run.status)}</span>`}
+        ${summary ? `<span class="badge badge-pass">${summary.passed} passed</span>` : ""}
+        ${summary && summary.failed>0 ? `<span class="badge badge-fail">${summary.failed} failed</span>` : ""}
+      </div>`;
+    el.onclick = () => { selectedRunId = run.id; renderRunList(); renderMain(run); setRail(run.status); };
+    runListEl.appendChild(el);
+  });
+}
+function labelFor(stage){
+  return {diffing:"Diffing commits", analyzing:"Analyzing risk", generating_tests:"Generating tests", executing:"Executing tests", root_cause:"Root cause analysis", complete:"Complete"}[stage] || stage;
+}
+function timeAgo(iso){
+  const s = Math.floor((Date.now()-new Date(iso).getTime())/1000);
+  if(s<60) return "just now";
+  if(s<3600) return Math.floor(s/60)+"m ago";
+  return Math.floor(s/3600)+"h ago";
+}
+
+// ---------- main panel ----------
+let activeTab = "overview";
+function renderMain(run){
+  if(!run){ mainEl.innerHTML = `<div class="empty-state"><div>No run selected.</div></div>`; return; }
+
+  const tabs = [
+    ["overview","Overview"],
+    ["diff","Commit diff"],
+    ["tests","Generated tests"],
+    ["execution","Execution & media"],
+    ["rca","Root cause"],
+  ];
+
+  mainEl.innerHTML = `
+    <div class="run-header fade-in">
+      <div>
+        <div class="run-title">${run.repo}</div>
+        <div class="run-sha">master <b>${run.before}</b> → <b>${run.after}</b> · pushed by ${run.pusher}</div>
+      </div>
+    </div>
+    <div class="stat-row fade-in">
+      <div class="stat-card"><div class="stat-label">Risk score</div><div class="stat-value ${riskColor(run.intelligence?.riskLevel)}">${run.intelligence ? run.intelligence.riskScore : "—"}</div></div>
+      <div class="stat-card"><div class="stat-label">Tests generated</div><div class="stat-value">${run.generatedTests ? run.generatedTests.length : "—"}</div></div>
+      <div class="stat-card"><div class="stat-label">Passed</div><div class="stat-value green">${run.summary ? run.summary.passed : "—"}</div></div>
+      <div class="stat-card"><div class="stat-label">Failed</div><div class="stat-value ${run.summary && run.summary.failed>0 ? "red" : ""}">${run.summary ? run.summary.failed : "—"}</div></div>
+    </div>
+    <div class="tabs">
+      ${tabs.map(([k,label])=>`<div class="tab ${activeTab===k?"active":""}" data-tab="${k}">${label}</div>`).join("")}
+    </div>
+    <div id="tabContent"></div>
+  `;
+
+  mainEl.querySelectorAll(".tab").forEach(t=>{
+    t.onclick = ()=>{ activeTab = t.dataset.tab; renderMain(run); };
+  });
+  renderTab(run);
+}
+function riskColor(level){
+  return {low:"green", medium:"amber", high:"red", critical:"red"}[level] || "";
+}
+
+function renderTab(run){
+  const el = document.getElementById("tabContent");
+  if(activeTab==="overview") return el.innerHTML = overviewTab(run);
+  if(activeTab==="diff") return el.innerHTML = diffTab(run);
+  if(activeTab==="tests") return el.innerHTML = testsTab(run);
+  if(activeTab==="execution") return el.innerHTML = executionTab(run);
+  if(activeTab==="rca") return el.innerHTML = rcaTab(run);
+}
+
+function overviewTab(run){
+  if(!run.intelligence) return waitingBlock("Deployment Intelligence Agent is analyzing this diff…");
+  return `
+    <div class="panel-section fade-in">
+      <div class="panel-title"><span class="dot"></span>Deployment intelligence summary</div>
+      <div class="small-muted">${run.intelligence.summary}</div>
+      <div class="area-chips">${run.intelligence.affectedAreas.map(a=>`<span class="chip">${a}</span>`).join("")}</div>
+    </div>
+    <div class="panel-section fade-in">
+      <div class="panel-title"><span class="dot"></span>Scenarios flagged for re-verification</div>
+      ${run.intelligence.testScenarios.map(s=>`
+        <div class="scenario-card">
+          <div class="scenario-top">
+            <div class="scenario-title">${s.title}</div>
+            <div class="pri-${s.priority}">${s.priority} priority</div>
+          </div>
+          <div class="small-muted">${s.description}</div>
+        </div>`).join("")}
+    </div>
+  `;
+}
+
+function diffTab(run){
+  return `
+    <div class="panel-section fade-in">
+      <div class="panel-title"><span class="dot"></span>Files changed (${run.diff.stats.filesChanged})</div>
+      ${run.diff.files.map(f=>`
+        <div class="file-row">
+          <span class="file-name">${f.filename}</span>
+          <span class="file-stat"><span class="add">+${f.additions}</span> <span class="del">-${f.deletions}</span></span>
+        </div>`).join("")}
+    </div>
+    <div class="panel-section fade-in">
+      <div class="panel-title"><span class="dot"></span>Commit messages</div>
+      ${run.diff.commitMessages.map(m=>`<div class="small-muted" style="margin-bottom:6px;font-family:var(--font-mono);">· ${m}</div>`).join("")}
+    </div>
+  `;
+}
+
+function testsTab(run){
+  if(!run.generatedTests) return waitingBlock("Test Generator Agent is writing Playwright specs for the flagged scenarios…");
+  return run.generatedTests.map(t=>`
+    <div class="panel-section fade-in">
+      <div class="panel-title"><span class="dot"></span>${t.filename}</div>
+      <div class="code-block">${escapeHtml(t.code)}</div>
+    </div>
+  `).join("");
+}
+
+function executionTab(run){
+  if(!run.testResults) return waitingBlock("Playwright Execution Engine is running the generated suite…");
+  return `<div class="test-grid fade-in">
+    ${run.testResults.map(t=>`
+      <div class="test-card ${t.status==='failed'?'failed':''}">
+        <div class="media-frame ${t.status==='failed'?'fail':''}">
+          <div class="media-glyph">${t.status==='failed' ? '🎬' : '🖼'}</div>
+          <div class="play-badge">${t.status==='failed' ? 'video · 0:0'+Math.max(1,Math.floor(t.durationMs/1000%9)) : 'screenshot'}</div>
+        </div>
+        <div class="test-card-body">
+          <div class="test-name">${t.title}</div>
+          <div class="test-bottom">
+            <span class="badge ${t.status==='passed'?'badge-pass':'badge-fail'}">${t.status}</span>
+            <span class="test-dur">${(t.durationMs/1000).toFixed(1)}s</span>
+          </div>
+        </div>
+      </div>
+    `).join("")}
+  </div>`;
+}
+
+function rcaTab(run){
+  if(!run.testResults) return waitingBlock("Waiting for execution results before root cause analysis can begin…");
+  const failed = run.testResults.filter(t=>t.status==="failed");
+  if(failed.length===0){
+    return `<div class="panel-section fade-in"><div class="panel-title"><span class="dot" style="background:var(--green);"></span>No failures</div><div class="small-muted">Every generated test passed against this build — nothing for the Root Cause Agent to investigate.</div></div>`;
+  }
+  if(!run.rootCauses) return waitingBlock("Root Cause Agent is analyzing " + failed.length + " failed test(s)…");
+  return run.rootCauses.map(rc=>`
+    <div class="rca-card fade-in">
+      <div class="rca-head">
+        <div class="rca-test">${rc.testTitle}</div>
+        <span class="class-badge class-${rc.classification}">${rc.classification}</span>
+      </div>
+      <div class="rca-row"><span class="k">Root cause</span><span>${rc.rootCause}</span></div>
+      <div class="rca-row"><span class="k">Suggested fix</span><span>${rc.suggestedFix}</span></div>
+      <div class="rca-row"><span class="k">Related change</span><span style="font-family:var(--font-mono);">${rc.relatedChange}</span></div>
+      <div class="rca-row"><span class="k">Confidence</span><span>${rc.confidence}% <span class="confidence-bar"><span class="confidence-fill" style="width:${rc.confidence}%"></span></span></span></div>
+    </div>
+  `).join("");
+}
+
+function waitingBlock(msg){
+  return `<div class="panel-section fade-in" style="display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;">
+    <div style="width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--signal);border-radius:50%;animation:spin 0.8s linear infinite;"></div>
+    ${msg}
+  </div>
+  <style>@keyframes spin{to{transform:rotate(360deg);}}</style>`;
+}
+function escapeHtml(s){ return s.replace(/[&<>]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+
+// ---------- live mode wiring (used when LIVE_MODE=true) ----------
+if(LIVE_MODE){
+  fetch(API_BASE + "/api/runs").then(r=>r.json()).then(({runs:serverRuns})=>{
+    runs = serverRuns; renderRunList();
+  });
+  const ws = new WebSocket(API_BASE.replace("http","ws") + "/ws");
+  ws.onmessage = (evt)=>{
+    const msg = JSON.parse(evt.data);
+    if(msg.type==="stage"){
+      const idx = runs.findIndex(r=>r.id===msg.runId);
+      if(idx===-1) runs.unshift(msg.run); else runs[idx] = msg.run;
+      renderRunList();
+      if(selectedRunId===msg.runId || !selectedRunId){ selectedRunId = msg.runId; renderMain(msg.run); setRail(msg.stage); }
+    }
+  };
+}
+
+renderRunList();
+</script>
+</body>
+</html>

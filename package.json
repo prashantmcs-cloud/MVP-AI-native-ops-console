@@ -1,0 +1,22 @@
+{
+  "name": "deployment-intelligence",
+  "version": "0.1.0",
+  "description": "AI-native deployment intelligence + autonomous Playwright synthetic testing",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test:generated": "playwright test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.32.1",
+    "@playwright/test": "^1.48.0",
+    "body-parser": "^1.20.2",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "node-fetch": "^2.7.0",
+    "uuid": "^9.0.1",
+    "ws": "^8.18.0"
+  }
+}
